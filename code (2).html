@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Arcade</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.7rem; }
+    input {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 1rem;
+      min-width: 220px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.15rem; }
+    .card p { margin: 0 0 14px; color: #cbd5e1; font-size: 0.9rem; }
+    .play-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #082f49;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .play-btn:hover { background: #7dd3fc; }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal.open { display: flex; }
+    .box {
+      background: #1e293b;
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 540px;
+      text-align: center;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .close-btn {
+      background: #ef4444;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    canvas {
+      background: #090d16;
+      border-radius: 10px;
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+    }
+    .info { color: #cbd5e1; font-size: 0.9rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Game Arcade</h1>
+    <input id="search" type="text" placeholder="Search games..." />
+  </header>
+
+  <main class="grid">
+    <div class="card" data-title="star catcher">
+      <div>
+        <h2>Star Catcher</h2>
+        <p>Move your basket to catch falling stars.</p>
+      </div>
+      <button class="play-btn" onclick="launchGame('stars')">Play</button>
+    </div>
+
+    <div class="card" data-title="quick tap">
+      <div>
+        <h2>Quick Tap</h2>
+        <p>Tap the green circle as fast as you can in 10 seconds.</p>
+      </div>
+      <button class="play-btn" onclick="launchGame('tap')">Play</button>
+    </div>
+  </main>
+
+  <div class="modal" id="modal">
+    <div class="box">
+      <div class="top-bar">
+        <strong id="gameTitle">Game</strong>
+        <button class="close-btn" onclick="stopGame()">Close</button>
+      </div>
+      <canvas id="screen" width="500" height="300"></canvas>
+      <div class="info" id="gameInfo"></div>
+    </div>
+  </div>
+
+  <script>
+    const search = document.getElementById("search");
+    const cards = document.querySelectorAll(".card");
+    const modal = document.getElementById("modal");
+    const gameTitle = document.getElementById("gameTitle");
+    const gameInfo = document.getElementById("gameInfo");
+    const canvas = document.getElementById("screen");
+    const ctx = canvas.getContext("2d");
+
+    let loopId = null;
+    let cleanup = () => {};
+
+    search.addEventListener("input", () => {
+      const q = search.value.toLowerCase();
+      cards.forEach((c) => {
+        c.style.display = c.dataset.title.includes(q) ? "flex" : "none";
+      });
+    });
+
+    function stopGame() {
+      modal.classList.remove("open");
+      if (loopId) cancelAnimationFrame(loopId);
+      loopId = null;
+      cleanup();
+      cleanup = () => {};
+    }
+
+    function launchGame(type) {
+      stopGame();
+      modal.classList.add("open");
+      if (type === "stars") runStarCatcher();
+      if (type === "tap") runQuickTap();
+    }
+
+    function runStarCatcher() {
+      gameTitle.textContent = "Star Catcher";
+      gameInfo.textContent = "Use Left/Right arrow keys or mouse/touch to move.";
+      let bx = canvas.width / 2 - 35;
+      const bw = 70;
+      let star = { x: 250, y: 15, r: 9, speed: 3 };
+      let score = 0;
+      const keys = {};
+
+      const onKeyDown = (e) => (keys[e.key] = true);
+      const onKeyUp = (e) => (keys[e.key] = false);
+      const onMove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.touches ? e.touches[0].clientX : e.clientX;
+        bx = ((x - rect.left) / rect.width) * canvas.width - bw / 2;
+      };
+
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+      canvas.addEventListener("mousemove", onMove);
+      canvas.addEventListener("touchmove", onMove);
+
+      cleanup = () => {
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        canvas.removeEventListener("mousemove", onMove);
+        canvas.removeEventListener("touchmove", onMove);
+      };
+
+      function frame() {
+        if (keys["ArrowLeft"]) bx -= 6;
+        if (keys["ArrowRight"]) bx += 6;
+        bx = Math.max(0, Math.min(canvas.width - bw, bx));
+
+        star.y += star.speed;
+        const by = canvas.height - 26;
+        if (star.y + star.r >= by && star.x >= bx && star.x <= bx + bw) {
+          score += 1;
+          star.speed = Math.min(8, 3 + score * 0.25);
+          star.y = 15;
+          star.x = Math.random() * (canvas.width - 20) + 10;
+        } else if (star.y - star.r > canvas.height) {
+          score = 0;
+          star.speed = 3;
+          star.y = 15;
+          star.x = Math.random() * (canvas.width - 20) + 10;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(bx, by, bw, 14);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "16px Arial";
+        ctx.fillText("Score: " + score, 12, 24);
+        loopId = requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
+    function runQuickTap() {
+      gameTitle.textContent = "Quick Tap";
+      gameInfo.textContent = "Click or tap the green circle! Resets every 10 seconds.";
+      let target = { x: 250, y: 150, r: 24 };
+      let score = 0;
+      const startTime = performance.now();
+
+      const onClick = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
+        if (Math.hypot(px - target.x, py - target.y) <= target.r + 6) {
+          score += 1;
+          target.x = Math.random() * (canvas.width - 60) + 30;
+          target.y = Math.random() * (canvas.height - 70) + 45;
+        }
+      };
+
+      canvas.addEventListener("click", onClick);
+      cleanup = () => canvas.removeEventListener("click", onClick);
+
+      function frame(now) {
+        const elapsed = (now - startTime) / 1000;
+        const left = Math.max(0, (10 - elapsed).toFixed(1));
+        if (elapsed >= 10) score = 0;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.arc(target.x, target.y, target.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "16px Arial";
+        ctx.fillText("Hits: " + score + "  |  Time: " + left + "s", 12, 24);
+        loopId = requestAnimationFrame(frame);
+      }
+      loopId = requestAnimationFrame(frame);
+    }
+  </script>
+</body>
+</html>
